@@ -122,7 +122,7 @@ window.KBInstall=(()=>{ let ev=null,done=matchMedia('(display-mode: fullscreen)'
   return {show:()=>!done&&(!!ev||ios),ask(){ if(!ev) return false; const e=ev; ev=null; e.prompt(); e.userChoice.finally(redraw); return true; }}; })();
 if('serviceWorker' in navigator) addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 // A new version is looked for on every return to the game and every few minutes. It starts by itself, but only from the main menu, never in a race
-(()=>{ const mine='7fb9b33f7268',KEY='kerbline-tried'; let next='',t=Date.now(); const swap=()=>{ if(!next||KB.G.mode!=='menu'||!document.querySelector('.home')||document.hidden) return; try{ if(sessionStorage[KEY]===next) return; sessionStorage[KEY]=next; }catch(e){ return; } location.reload(); };
+(()=>{ const mine='5937c2f061ec',KEY='kerbline-tried'; let next='',t=Date.now(); const swap=()=>{ if(!next||KB.G.mode!=='menu'||!document.querySelector('.home')||document.hidden) return; try{ if(sessionStorage[KEY]===next) return; sessionStorage[KEY]=next; }catch(e){ return; } location.reload(); };
   async function look(gap){ if(document.hidden||!navigator.onLine||Date.now()-t<gap) return; t=Date.now(); try{ const m=/kerbline-([0-9a-f]{12})/.exec(await (await fetch('sw.js?'+t,{cache:'no-store'})).text()); if(m) next=m[1]===mine?'':m[1]; }catch(e){} swap(); }
   document.addEventListener('visibilitychange',()=>look(20000)); setInterval(()=>{ look(300000); swap(); },5000); window.KBUpdate=()=>look(0); })();</script>
 </head><body>
@@ -839,8 +839,8 @@ function buildWorld(def,renderer){
 
   // place instances around the track
   const M=new THREE.Matrix4(), inst=(g,m,list,cast=true)=>{
-    // one batch per 140 m square, each with its own bounds, so the view and the shadow pass skip what they cannot see
-    const cells=new Map(); g.computeBoundingSphere(); const bs=g.boundingSphere; for(const a of list){ const e=a.m.elements,k=Math.floor(e[12]/140)+','+Math.floor(e[14]/140); if(!cells.has(k)) cells.set(k,[]); cells.get(k).push(a); }
+    // one batch per 140 m square (320 m for simple shapes, where the batches cost more than the shapes), each with its own bounds, so the view and the shadow pass skip what they cannot see
+    const cells=new Map(); g.computeBoundingSphere(); const bs=g.boundingSphere,sq=(g.index?g.index.count:g.attributes.position.count)*list.length<60000?320:140; for(const a of list){ const e=a.m.elements,k=Math.floor(e[12]/sq)+','+Math.floor(e[14]/sq); if(!cells.has(k)) cells.set(k,[]); cells.get(k).push(a); }
     cells.forEach(L=>{ const q=new THREE.BufferGeometry(); for(const n in g.attributes) q.setAttribute(n,g.attributes[n]); q.setIndex(g.index); const sp=L.map(a=>bs.clone().applyMatrix4(a.m)),box=new THREE.Box3(); sp.forEach(s=>box.expandByPoint(s.center)); const c=box.getCenter(new V3()); q.boundingSphere=new THREE.Sphere(c,Math.max(...sp.map(s=>s.center.distanceTo(c)+s.radius)));
       const o=new THREE.InstancedMesh(q,m,L.length); L.forEach((a,i)=>{ o.setMatrixAt(i,a.m); if(a.c) o.setColorAt(i,a.c); }); o.castShadow=cast; o.receiveShadow=!m.depth; o.frustumCulled=true; if(m.depth) o.customDepthMaterial=m.depth; scene.add(o); }); };
   const spot=(lo,hi)=>{ for(let k=0;k<30;k++){ const p=S[R()*n|0],s=R()<.5?1:-1,d=lo+(hi-lo)*R()**1.7,x=p.x+p.nx*s*d+R()*6,z=p.z+p.nz*s*d+R()*6,D=dist(x,z); if(D[0]>=lo-1){ const y=hAt(x,z,D); if(y>.2||night) return {x,y,z,p}; } } return null; };
@@ -903,6 +903,8 @@ function buildWorld(def,renderer){
   const line=new THREE.Mesh(lineGeo,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.38,side:DS,depthWrite:false})); line.visible=false; scene.add(line);
   const paintLine=v=>{ const c=lineGeo.attributes.color; for(let i=0;i<=n;i++){ const a=v[i%n],b=v[(i+3)%n],t=clamp((a-b)/1.6,0,1),q=[mix(.15,1,t),mix(.5,.05,t),mix(1,.05,t)]; c.setXYZ(i*2,...q); c.setXYZ(i*2+1,...q); } c.needsUpdate=true; };
   const cams=[]; for(let i=12,k=0;i<n-8;i+=38,k++){ const p=S[i],s=k%2?1:-1,d=WL-(night?.6:1); cams.push({s:p.s,p:new V3(p.x+p.nx*s*d,p.y+[1.2,4.5,2.4][k%3],p.z+p.nz*s*d)}); }
+  // scenery never moves, so its place is worked out once and not on every frame. Only the sky and the sun follow the car
+  for(const o of scene.children) if(o!==sky&&!o.isLight&&o!==sun.target) o.traverse(q=>{ q.updateMatrix(); q.matrixAutoUpdate=false; });
   return {def,scene,env,path,sun,hemi,road,ridge,glow:glow0,line,paintLine,pits,cams,W,WL,sky};
 }
 
@@ -1324,7 +1326,8 @@ const Sound = (() => {
   const TC = 0.05;         // default smoothing time constant (s)
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const num = (x, d) => (Number.isFinite(x) ? x : d);
-  const set = (param, v, tc = TC) => param.setTargetAtTime(v, ctx.currentTime, tc);
+  // a value that has not really changed is not sent again
+  const set = (param, v, tc = TC) => { const was = param.sent; if (was !== undefined && Math.abs(v - was) <= Math.abs(was) * 0.002) return; param.sent = v; param.setTargetAtTime(v, ctx.currentTime, tc); };
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
   // ---- helpers: buffers and shaping ----
@@ -2372,8 +2375,8 @@ const Lens=(()=>{
     // before the main picture: the view behind goes into a corner, is copied, then painted over. Every other frame is enough
     before(){ const on=this.mirrorOn(),el=$('mir'),top=on&&!(save.set.cam===4&&!G.player.m.shape.open); /* a closed car has its own mirror in view */ lit.value=on?1:0; if(top!==seen){ seen=top; el.hidden=!top; at=''; } if(top&&Touch.is){ /* the frame follows the picture when the screen turns; a notch moves the panel it sits in */ const k=innerWidth+'x'+innerHeight; if(k!==at||n%30===0){ at=k; const b=box(),o=$('hud').getBoundingClientRect(); Object.assign(el.style,{width:b.w+'px',left:b.x+b.w/2-o.left+'px',top:b.y-3-o.top+'px'}); } } if(!on){ mir.fresh=1; return; } /* phones and light graphics: a smaller picture, every third frame */ const lite=window.LIGHT||Touch.is,b=box(); if(lite){ const k=Touch.is?.8:.62; b.w=Math.max(120,Math.round(b.w*k)); b.h=Math.round(b.w/4.3); } const pr=R.getPixelRatio(),w=Math.floor(b.w*pr),h=Math.floor(b.h*pr),t=grab(mir,w,h); if(n++%(lite?3:2)&&!mir.fresh) return; mir.fresh=0;
       const c=G.player,s=Math.sin(c.h),q=Math.cos(c.h),vis=c.m.g.visible,au=R.shadowMap.autoUpdate; back.aspect=b.w/b.h; back.updateProjectionMatrix(); back.position.set(c.x-s*.6,c.y+1.22,c.z-q*.6); B.set(c.x-s*30,c.y+.7-30*(c.grade||0)*Math.cos(c.h-c.ph),c.z-q*30); back.lookAt(B); c.m.g.visible=false; W.sky.position.copy(back.position); R.shadowMap.autoUpdate=false;
-      R.setViewport(0,0,b.w,b.h); R.setScissor(0,0,b.w,b.h); R.setScissorTest(true); R.render(W.scene,back); R.copyFramebufferToTexture(V.set(0,0),t); R.setScissorTest(false); R.setViewport(0,0,innerWidth,innerHeight); R.shadowMap.autoUpdate=au; c.m.g.visible=vis; W.sky.position.copy(cam.position); },
-    after(){ this.haze(); if(!seen) return; const b=box(); over(()=>{ R.setViewport(b.x,innerHeight-b.y-b.h,b.w,b.h); R.render(mir.s,flat); R.setViewport(0,0,innerWidth,innerHeight); }); },
+      R.setViewport(0,0,b.w,b.h); R.setScissor(0,0,b.w,b.h); R.setScissorTest(true); R.render(W.scene,back); R.copyFramebufferToTexture(V.set(0,0),t); R.setScissorTest(false); R.setViewport(0,0,innerWidth,innerHeight); R.shadowMap.autoUpdate=au; c.m.g.visible=vis; W.sky.position.copy(cam.position); /* everything is in place already: the main picture need not work it out again */ W.sky.updateMatrixWorld(); W.scene.autoUpdate=false; },
+    after(){ W.scene.autoUpdate=true; this.haze(); if(!seen) return; const b=box(); over(()=>{ R.setViewport(b.x,innerHeight-b.y-b.h,b.w,b.h); R.render(mir.s,flat); R.setViewport(0,0,innerWidth,innerHeight); }); },
     // hot air over the road far ahead, only on dry, bright circuits
     haze(){ const D=W.def; if(window.LIGHT||reduce||VR.on||D.night||D.wet||D.snow||G.p2||!['race','replay'].includes(G.mode)||!G.player||G.wx&&(G.wx.s.water>.04||G.wx.s.fall>.02)) return; const c=G.mode==='replay'?G.cars[G.rc||0]:G.player,e=W.path.near(cam.position.x,cam.position.z,G.mode==='replay'?undefined:c.i??undefined),p=W.path.S[e]; if(!p) return; const f=cam.getWorldDirection(A),dir=f.x*p.tx+f.z*p.tz>=0?1:-1,a=W.path.at(p.s+dir*125); B.set(a.x,a.y+.9,a.z).sub(cam.position); const far=B.length(); if(far<70||B.dot(f)/far<.9) return;
       haz.q.position.set(a.x,a.y+.9,a.z); haz.q.quaternion.copy(cam.quaternion); haz.q.scale.set(46,Math.min(3.2,.14*far*Math.tan(cam.fov/114.6)),1); /* never taller than the strip that was copied */ B.set(a.x,a.y+.9,a.z).project(cam); R.getDrawingBufferSize(V); const w=V.x,H=V.y,h=Math.round(H*.17),y=Math.round((B.y*.5+.5)*H-h/2); if(y<0||y>H-h) return; const t=grab(haz,w,h),u=haz.m.uniforms; R.copyFramebufferToTexture(V.set(0,y),t); u.time.value=performance.now()/1000%600; u.y0.value=y/H; u.hh.value=h/H; u.k.value=(D.loose?1.5:1)*(G.mode==='replay'?.45:1); over(()=>R.render(haz.s,cam)); } };
@@ -2396,7 +2399,7 @@ function demoStop(p,I,o){ const left=o.len-o.test.stop/2-(p.dist-o.from),need=p.
 
 let fx; const PN=220, SN=900;
 function makeFx(){ const puff=canvasTex(64,64,(c)=>{ const g=c.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,'rgba(255,255,255,.9)'); g.addColorStop(1,'rgba(255,255,255,0)'); c.fillStyle=g; c.fillRect(0,0,64,64); });
-  const sp=[]; for(let i=0;i<PN;i++){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:puff,transparent:true,depthWrite:false,opacity:0})); s.visible=false; W.scene.add(s); sp.push({s,t:9,life:1,v:new V3()}); }
+  const sp=[]; for(let i=0;i<PN;i++){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:puff,transparent:true,depthWrite:false,opacity:0})); s.visible=s.matrixAutoUpdate=false; W.scene.add(s); sp.push({s,t:9,life:1,v:new V3()}); }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(SN*12),3)); const I=[]; for(let i=0;i<SN;i++) I.push(i*4,i*4+1,i*4+2,i*4+1,i*4+3,i*4+2); g.setIndex(I); const sk=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x050506,transparent:true,opacity:.42,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2})); sk.frustumCulled=false; W.scene.add(sk);
   const spot=new THREE.SpotLight(lin('#fff0d0'),W.def.night?9:0,85,.5,.6,1); W.scene.add(spot,spot.target); fx={sp,i:0,sk,k:0,last:{},spot}; Sparks.make(W.scene);
   // falling rain or snow: made once per circuit, drawn only as thickly as the weather needs
@@ -2415,10 +2418,10 @@ function wxStep(first){ const X=G.wx; if(!X) return; const q=G.kind==='race'?cla
   if(X.w.id==='coming'){ if(X.s.fall>.12) say('m1','Rain is starting to fall'); if(!D.loose&&X.s.water>.33&&p.ty!==4) say('m2','Wet tyres are quicker now. The blue pit box is just after the line'); } else { if(X.s.fall<.2) say('m1','The rain is stopping'); if(!D.loose&&X.s.water<.24&&p.ty===4) say('m2','Dry tyres are quicker now. The blue pit box is just after the line'); } }
 const wxGrip=p=>Math.round(100*Weather.road(Weather.base(W.def),W.def)*p.sp.mu/p.mu0), wxTag=()=>G.wx?`\u2002<small><i>${Weather.nameOf(G.wx.w,W.def)}, </i>grip ${wxGrip(G.player)}%</small>`:'';
 const wxOf=e=>{ const d=trackOf(e.track); return e.wx?Weather.pick(e.wx,d):Weather.pick(d.wet?'rain':'clear',d); }, wxName=e=>Weather.nameOf(wxOf(e),trackOf(e.track));
-function clearFx(){ Sparks.clear(); fx.sp.forEach(p=>{p.t=9;p.s.visible=false;}); fx.sk.geometry.attributes.position.array.fill(0); fx.sk.geometry.attributes.position.needsUpdate=true; fx.last={}; }
-function puff(x,y,z,dirt,k){ const p=fx.sp[fx.i=(fx.i+1)%PN]; p.t=0; p.life=dirt?.8:1.15; p.k=k; p.s.position.set(x+Math.random()*.4-.2,y+.2,z+Math.random()*.4-.2); p.v.set(Math.random()-.5,.7+Math.random()*.5,Math.random()-.5); p.s.material.color.set(dirt?0xa08a62:W.def.night?0x8a8c98:0xe8e8ea); p.s.visible=true; }
+function clearFx(){ Sparks.clear(); fx.sp.forEach(p=>{p.t=9;p.s.visible=p.s.matrixAutoUpdate=false;}); fx.sk.geometry.attributes.position.array.fill(0); fx.sk.geometry.attributes.position.needsUpdate=true; fx.last={}; }
+function puff(x,y,z,dirt,k){ const p=fx.sp[fx.i=(fx.i+1)%PN]; p.t=0; p.life=dirt?.8:1.15; p.k=k; p.s.position.set(x+Math.random()*.4-.2,y+.2,z+Math.random()*.4-.2); p.v.set(Math.random()-.5,.7+Math.random()*.5,Math.random()-.5); p.s.material.color.set(dirt?0xa08a62:W.def.night?0x8a8c98:0xe8e8ea); p.s.visible=p.s.matrixAutoUpdate=true; }
 function skid(key,x,y,z,h){ const l=fx.last[key],c=Math.cos(h)*.11,s=-Math.sin(h)*.11,n=[x+c,y+.035,z+s,x-c,y+.035,z-s]; if(l&&Math.hypot(l[0]-n[0],l[2]-n[2])<3){ if(Math.hypot(l[0]-n[0],l[2]-n[2])<.35) return; const a=fx.sk.geometry.attributes.position; a.array.set([...l,...n],(fx.k%SN)*12); fx.k++; a.needsUpdate=true; } fx.last[key]=n; }
-function stepFx(dt){ Sparks.step(dt); for(const p of fx.sp) if(p.s.visible){ p.t+=dt; const f=p.t/p.life; if(f>1){ p.s.visible=false; continue; } p.s.position.addScaledVector(p.v,dt); p.s.scale.setScalar(.6+f*3.2); p.s.material.opacity=(1-f)*.34*p.k; } }
+function stepFx(dt){ Sparks.step(dt); for(const p of fx.sp) if(p.s.visible){ p.t+=dt; const f=p.t/p.life; if(f>1){ p.s.visible=p.s.matrixAutoUpdate=false; continue; } p.s.position.addScaledVector(p.v,dt); p.s.scale.setScalar(.6+f*3.2); p.s.material.opacity=(1-f)*.34*p.k; } }
 
 // ---------- cars on track ----------
 // the player's own car keeps its wheels and road dirt; lent cars are always clean and standard
