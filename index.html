@@ -163,7 +163,7 @@ window.KBInstall=(()=>{ let ev=null,done=matchMedia('(display-mode: fullscreen)'
   return {show:()=>!done&&(!!ev||ios),ask(){ if(!ev) return false; const e=ev; ev=null; e.prompt(); e.userChoice.finally(redraw); return true; }}; })();
 if('serviceWorker' in navigator) addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 // A new version is looked for on every return to the game and every few minutes. It starts by itself, but only from the main menu, never in a race
-(()=>{ const mine='fccdc9252c0a',KEY='kerbline-tried'; let next='',t=Date.now(); const swap=()=>{ if(!next||KB.G.mode!=='menu'||!document.querySelector('.home')||document.hidden) return; try{ if(sessionStorage[KEY]===next) return; sessionStorage[KEY]=next; }catch(e){ return; } location.reload(); };
+(()=>{ const mine='cc768e3269a4',KEY='kerbline-tried'; let next='',t=Date.now(); const swap=()=>{ if(!next||KB.G.mode!=='menu'||!document.querySelector('.home')||document.hidden) return; try{ if(sessionStorage[KEY]===next) return; sessionStorage[KEY]=next; }catch(e){ return; } location.reload(); };
   async function look(gap){ if(document.hidden||!navigator.onLine||Date.now()-t<gap) return; t=Date.now(); try{ const m=/kerbline-([0-9a-f]{12})/.exec(await (await fetch('sw.js?'+t,{cache:'no-store'})).text()); if(m) next=m[1]===mine?'':m[1]; }catch(e){} swap(); }
   document.addEventListener('visibilitychange',()=>look(20000)); setInterval(()=>{ look(300000); swap(); },5000); window.KBUpdate=()=>look(0); })();</script>
 </head><body>
@@ -632,7 +632,7 @@ CARS.push(
 { const SKY={ park:{theme:'salt',sky:{top:'#4e89c4',mid:'#a7d2e7',hor:'#e8eee8',ground:'#718766',sun:[-.5,.55,.32],sunC:'#fff0d2',cloud:.5},hemi:.75,sunI:1.5,fog:[260,1900],grass:'#5f8345',grass2:'#9fb066',kerb:['#c8143f','#f4f4f0']},
     pine:{theme:'pine',sky:{top:'#5f8bb0',mid:'#b9d1d4',hor:'#e8e6da',ground:'#506347',sun:[.5,.6,-.45],sunC:'#fff0d0',cloud:.7},hemi:.78,sunI:1.4,fog:[200,1700],grass:'#4e7340',grass2:'#7f955a',kerb:['#c8143f','#f4f4f0']},
     pine2:{theme:'pine',sky:{top:'#3f82c6',mid:'#a3cde9',hor:'#eef2ee',ground:'#5d7a4b',sun:[-.45,.62,-.4],sunC:'#fff3da',cloud:.42},hemi:.76,sunI:1.55,fog:[300,2200],grass:'#5b8a42',grass2:'#8fa95c',kerb:['#c8143f','#f4f4f0']},
-    eifel:{theme:'pine',sky:{top:'#6a8fae',mid:'#bccfd6',hor:'#e6e5da',ground:'#4f6244',sun:[.55,.5,.4],sunC:'#fff0d2',cloud:.74},hemi:.8,sunI:1.35,fog:[170,1500],grass:'#4a6e3c',grass2:'#7a8f52',kerb:['#c8143f','#f4f4f0']},
+    eifel:{low:1,theme:'pine',sky:{top:'#6a8fae',mid:'#bccfd6',hor:'#e6e5da',ground:'#4f6244',sun:[.55,.5,.4],sunC:'#fff0d2',cloud:.74},hemi:.8,sunI:1.35,fog:[170,1500],grass:'#4a6e3c',grass2:'#7a8f52',kerb:['#c8143f','#f4f4f0']},
     bush:{theme:'salt',sky:{top:'#2f78c8',mid:'#98c6e8',hor:'#f0ead8',ground:'#8d8455',sun:[.4,.66,.45],sunC:'#fff2d0',cloud:.3},hemi:.74,sunI:1.6,fog:[300,2200],grass:'#87893f',grass2:'#b9a25a',kerb:['#1f58b5','#f4f4f0']},
     fern2:{theme:'salt',sky:{top:'#5b86ae',mid:'#b4cad6',hor:'#e6e9e4',ground:'#6f8260',sun:[-.5,.5,.4],sunC:'#fff0d8',cloud:.78},hemi:.84,sunI:1.3,fog:[260,1900],grass:'#5f8a42',grass2:'#96ab5e',kerb:['#2457b0','#f4f4f0']},
     warm:{theme:'salt',sky:{top:'#3a80c2',mid:'#a9cfe2',hor:'#f4e9d2',ground:'#6c8050',sun:[.6,.45,.35],sunC:'#ffe6b8',cloud:.58},hemi:.74,sunI:1.5,fog:[240,1800],grass:'#5b8a3c',grass2:'#a3a552',kerb:['#1d7a3c','#ffd21f']},
@@ -924,7 +924,7 @@ function buildWorld(def,renderer){
   // far ridges
   let ridge=null,glow0=null;
   if(!night){ const P=[],I=[],C=[],U=[],N=520; for(let r=0;r<2;r++) for(let i=0;i<=N;i++){ const a=i/N*6.2832,rad=900+r*420,hz=lin(def.sky.hor),seaSide=def.sea===-1?smooth(-.42,-.1,Math.cos(a)):1, /* the hills run down to the sea */t=(def.theme==='pine'?210:95)*(1+r*.6)*(.55+.45*Math.sin(a*5+r)*Math.sin(a*11+2)+.18*Math.sin(a*29+r*4)+.06*Math.sin(a*67+r)+.025*Math.sin(a*131+r*2))*seaSide, c=lin(r?'#6f8796':'#4f6655').lerp(hz,r?.5:.26), cb=c.clone().lerp(hz,.55); const o=P.length/3; P.push(Math.cos(a)*rad,-30,Math.sin(a)*rad,Math.cos(a)*rad*1.1,mix(-30,Math.max(t,20*seaSide),Math.min(1,seaSide*3)),Math.sin(a)*rad*1.1); C.push(cb.r,cb.g,cb.b,c.r,c.g,c.b); U.push(i/N*(r?14:10),0,i/N*(r?14:10),1); if(i<N) I.push(o,o+1,o+2,o+1,o+3,o+2); }
-    ridge=mesh(geom(P,U,I,C),new THREE.MeshBasicMaterial({map:keepTex('hills',()=>Paint.hills()),vertexColors:true,side:DS,fog:false}),false,false); if(def.real){ ridge.scale.set(2.1,1.5,2.1); ridge.frustumCulled=false; ridge.userData.y=S.reduce((a,p)=>a+p.y,0)/n-20; } }
+    ridge=mesh(geom(P,U,I,C),new THREE.MeshBasicMaterial({map:keepTex('hills',()=>Paint.hills()),vertexColors:true,side:DS,fog:false}),false,false); if(def.real){ ridge.scale.set(2.1,def.low?.42:1.5,2.1); ridge.frustumCulled=false; ridge.userData.y=S.reduce((a,p)=>a+p.y,0)/n-20; } }
 
   // place instances around the track
   const M=new THREE.Matrix4(), inst=(g,m,list,cast=true)=>{
@@ -940,7 +940,7 @@ function buildWorld(def,renderer){
   if(!night){ // trees are painted cards: cheap, and far closer to a photograph than solid shapes
     const leaf=(kind,seed,w,h)=>{ const t=treeTex(kind,seed),m=new THREE.MeshLambertMaterial({map:t,alphaTest:.42}); m.depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:t,alphaTest:.42,side:DS}); return {m,g:cardGeo(w,h),L:[]}; };
     const wood=def.theme==='pine',K=[leaf('pine',3,5.6,10.5),leaf('pine',8,4.8,11.5),leaf('oak',5,8.6,8.6),leaf('oak',11,9.4,8.2),leaf('poplar',4,6.5,13)], pick=()=>{ const r=R(); return K[def.snow?(r<.55?0:1):wood?(r<.45?0:r<.86?1:r<.93?2:3):r<.08?0:r<.14?1:r<.5?2:r<.86?3:4]; };
-    const far=def.real?clamp(path.L/2600,1,5)*(window.LIGHT?.6:1):1,num=(wood?1900:def.theme==='dust'?300:820)*far; for(let i=0;i<num;i++){ const q=spot(WL+7,170); if(!q||!free(q.x,q.z,3.4)) continue; const s=.72+R()*.75; pick().L.push({m:at(q.x,q.y-.25,q.z,s,s*(.88+R()*.35),s,R()*6),c:def.snow?new THREE.Color(1.5,1.65,1.9).multiplyScalar(.8+R()*.5):new THREE.Color(.8+R()*.35,.8+R()*.3,.74+R()*.25)}); }
+    const far=def.real?clamp(path.L/2600,1,def.low?6.5:5)*(window.LIGHT?.55:1):1,num=(wood?1900:def.theme==='dust'?300:820)*far; for(let i=0;i<num;i++){ const q=spot(WL+(def.low?4.5:7),def.low?78:170); if(!q||!free(q.x,q.z,def.low?2.2:3.4)) continue; const s=.72+R()*.75; pick().L.push({m:at(q.x,q.y-.25,q.z,s,s*(.88+R()*.35),s,R()*6),c:def.snow?new THREE.Color(1.5,1.65,1.9).multiplyScalar(.8+R()*.5):new THREE.Color(.8+R()*.35,.8+R()*.3,.74+R()*.25)}); }
     // low scrub to break up the edge of the grass
     const bush=leaf('oak',21,3.4,2.1); for(let i=0;i<(wood?420:300)*far;i++){ const q=spot(WL+4.6,90); if(!q||!free(q.x,q.z,1.9)) continue; const s=.6+R()*.8; bush.L.push({m:at(q.x,q.y-.35,q.z,s,s,s,R()*6),c:new THREE.Color().setScalar(.7+R()*.4)}); } K.push(bush);
     for(const k of K) if(k.L.length) inst(k.g,k.m,k.L); }
