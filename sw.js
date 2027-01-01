@@ -1,12 +1,6 @@
 // Keeps a copy of the game on the device so it also runs without a connection
-const NAME='kerbline-e9a6612d07cc',FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(NAME).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('kerbline-')&&n!==NAME).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
-// newest copy first, the saved one when there is no signal
-// a weak signal gets three seconds, then the saved game opens anyway
-self.addEventListener('fetch',e=>{ if(e.request.method!=='GET'||e.request.url.includes('/sw.js')||new URL(e.request.url).origin!==location.origin) return;
-  const saved=()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||(e.request.mode==='navigate'?caches.match('index.html'):undefined));
-  if(!navigator.onLine) return e.respondWith(saved().then(r=>r||fetch(e.request))); // no connection at all: open the saved game at once
-  const net=fetch(e.request,{cache:'no-cache'}).then(async r=>{ if(r.ok){ const c=r.clone(); e.waitUntil(caches.open(NAME).then(x=>x.put(e.request,c))); return r; } return await saved()||r; });
-  const slow=new Promise(k=>setTimeout(k,3000)).then(saved).then(r=>r||net);
-  e.respondWith(Promise.race([net,slow]).catch(()=>saved().then(r=>r||Response.error()))); });
+const NAME='kerbline-dd552429abe3',SHAPES='models-9cd7d709564c.js',KEEP='models-kerbline',FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+self.addEventListener('install',e=>e.waitUntil(caches.open(NAME).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>caches.open(KEEP)).then(c=>c.match(SHAPES).then(r=>r||c.add(SHAPES))).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('kerbline-')&&n!==NAME).map(n=>caches.delete(n)))).then(()=>caches.open(KEEP)).then(c=>c.keys().then(k=>Promise.all(k.filter(q=>!q.url.endsWith(SHAPES)).map(q=>c.delete(q))))).then(()=>self.clients.claim())));
+// newest copy first, the saved one when there is no signal. Copies are saved only on install, so the page and its models always match
+self.addEventListener('fetch',e=>{ if(e.request.method!=='GET'||e.request.url.includes('/sw.js')||new URL(e.request.url).origin!==location.origin) return; if(/\/models-[0-9a-f]+\.js$/.test(e.request.url)){ e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))); return; } /* the 3D models only change when their name does */ e.respondWith(fetch(e.request,{cache:'no-cache'}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html')))); });
