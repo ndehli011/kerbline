@@ -15,7 +15,7 @@ const THREE_='/* three.js r128, (c) 2010-2021 Three.js Authors, MIT licence */\n
 const min=async(c,top)=>(await terser.minify(c,{ecma:2020,toplevel:top,compress:{passes:2},mangle:{toplevel:top},format:{comments:false}})).code;
 const GAME=await min(game,true); wr('game.js',GAME);
 // the Blender models: whole numbers stored as steps from the one before, sorted by kind, then zipped. Nothing is rounded
-const win={}; new Function('window',rd('src/models.js','utf8'))(win); const bins={v:[],n:[],i:[],c:[],o:[],u:[]}, at={v:0,n:0,i:0,c:0,o:0,u:0};
+const win={}; for(const f of ['src/models.js','src/models-era.js','src/models-props.js']) new Function('window',rd(f,'utf8'))(win); const bins={v:[],n:[],i:[],c:[],o:[],u:[]}, at={v:0,n:0,i:0,c:0,o:0,u:0};
 const s16=(b,st)=>{ const a=new Int16Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.length)),n=a.length,o=Buffer.alloc(n*2); let p=0; for(let c=0;c<st;c++){ let q=0; for(let i=c;i<n;i+=st){ const d=((a[i]-q)<<16)>>16; q=a[i]; const u=((d<<1)^(d>>15))&65535; o[p]=u&255; o[p+n]=u>>8; p++; } } return o; };
 const s8=(b,st)=>{ const o=Buffer.alloc(b.length); let p=0; for(let c=0;c<st;c++){ let q=0; for(let i=c;i<b.length;i+=st){ const d=((b[i]-q)<<24)>>24; q=b[i]; o[p++]=(d<<1)^(d>>7); } } return o; };
 const packed=JSON.stringify({M:win.MODELS,S:win.SCENERY},(key,x)=>{ if(!x||typeof x!=='object'||typeof x.v!=='string') return x; const y={...x}; for(const k in bins) if(typeof x[k]==='string'){ const b=Buffer.from(x[k],'base64'); bins[k].push(k==='v'?s16(b,3):k==='u'?s16(b,2):k==='i'?b:s8(b,k==='n'?2:1)); y[k]=b.length; } return y; });
