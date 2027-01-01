@@ -1,5 +1,5 @@
 // Keeps a copy of the game on the device so it also runs without a connection
-const NAME='kerbline-cc768e3269a4',FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+const NAME='kerbline-7ac9b8feead6',FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(NAME).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('kerbline-')&&n!==NAME).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 // newest copy first, the saved one when there is no signal
