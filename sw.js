@@ -1,5 +1,5 @@
 // Keeps a copy of the game on the device so it also runs without a connection
-const NAME='kerbline-64b28a033b68',SHAPES='models-651e4a2c79d1.js',KEEP='models-kerbline',FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+const NAME='kerbline-b779d701d791',SHAPES='models-651e4a2c79d1.js',KEEP='models-kerbline',FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(NAME).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>caches.open(KEEP)).then(c=>c.match(SHAPES).then(r=>r||c.add(SHAPES))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('kerbline-')&&n!==NAME).map(n=>caches.delete(n)))).then(()=>caches.open(KEEP)).then(c=>c.keys().then(k=>Promise.all(k.filter(q=>!q.url.endsWith(SHAPES)).map(q=>c.delete(q))))).then(()=>self.clients.claim())));
 // newest copy first, the saved one when there is no signal. Copies are saved only on install, so the page and its models always match
