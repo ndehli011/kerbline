@@ -71,6 +71,8 @@ body.pad .home nav{padding-bottom:56px}body.pad .info{padding-bottom:58px}
 .rl{display:flex;align-items:stretch}.rl .row{flex:1;min-width:0}.rl .dm{min-width:76px;padding:0;text-align:center;background:#1c1738;color:#fff;border-bottom:1px solid #322b5c;font-weight:700}.rl .dm:disabled{opacity:.4}.laps{display:flex;flex-wrap:wrap;gap:4px 16px}.laps .b{color:#3fe3ff;font-weight:800}
 #dial2,#p2{display:none}.duo #dial2,.duo #p2{display:block}#dial2{position:absolute;right:16px;bottom:14px;width:190px;height:157px}.duo #dial{right:calc(50% + 16px);width:190px;height:157px}.duo #times{right:calc(50% + 16px)}.duo #gaps{display:none}#p2{position:absolute;left:calc(50% + 20px);top:14px;font-size:22px;line-height:1.1}#p2 b{font-size:60px;line-height:.9;display:block}.duo #hud::after{content:"";position:absolute;left:calc(50% - 2px);top:0;bottom:0;width:4px;background:var(--ink)}
 .photo{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:12px;background:rgba(14,19,32,.72);color:#fff}.photo button{min-height:44px;padding:0 14px;background:#fff;color:var(--ink);font:700 17px var(--dis)}.photo .back{background:var(--yel)}.photo span{flex-basis:100%;text-align:center;font-size:14px}#dyno{display:block;width:calc(100% - 40px);height:200px;margin:14px 20px}
+.offline .home h1::after{content:"Offline";display:inline-block;vertical-align:middle;margin-left:14px;padding:3px 10px;font:700 17px var(--dis);background:#ffc928;color:#111;border-radius:3px;text-shadow:none}
+#net{position:fixed;left:50%;top:31%;white-space:nowrap;transform:translateX(-50%);z-index:60;max-width:92vw;padding:8px 16px;background:rgba(14,19,32,.92);color:#fff;border-left:5px solid #ffc928;font:700 18px var(--dis);pointer-events:none;text-align:center}#net[hidden]{display:none}
 #load{position:fixed;inset:0;background:var(--blue);color:#fff;display:grid;place-content:center;text-align:center;gap:8px;padding:20px}#load h1{font-size:88px;font-style:italic}#load[hidden]{display:none}
 @media(max-width:1100px){.home nav{grid-template-columns:repeat(5,minmax(0,1fr))}.home nav button{grid-template-rows:60px auto auto}.home nav svg{height:60px}}
 @media(max-width:760px){.panel{top:auto;height:46%;width:100%}.info{left:0;bottom:46%;padding:12px 16px;gap:8px 12px}.info p{display:none}.info h1{font-size:28px}.st{gap:10px}.st b{font-size:20px}.st i{display:none}.bar{padding:0 14px;gap:10px}.bar h2{font-size:22px}.bar b{font-size:18px}.panel.full{top:58px;height:auto}.home h1{font-size:44px;flex-basis:100%}.home header{padding:8px 16px;gap:2px 20px}.home nav{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}#pos{font-size:44px}#lap{top:58px}#gaps{top:90px;font-size:15px}#times b{font-size:28px}#dial{width:170px;height:141px}#map{width:110px;height:110px}body:not(.touch) #ped{right:190px;width:208px;height:60px}}
@@ -168,8 +170,14 @@ window.KBInstall=(()=>{ let ev=null,done=matchMedia('(display-mode: fullscreen)'
   addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); ev=e; redraw(); }); addEventListener('appinstalled',()=>{ done=true; ev=null; redraw(); });
   return {show:()=>!done&&(!!ev||ios),ask(){ if(!ev) return false; const e=ev; ev=null; e.prompt(); e.userChoice.finally(redraw); return true; }}; })();
 if('serviceWorker' in navigator) addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); addEventListener('load',()=>navigator.storage?.persist?.().catch(()=>{}));
+// Offline mode: comes on by itself when the internet goes, also on Wi-Fi that leads nowhere, and off again when it is back. The race is never touched
+(()=>{ if(location.protocol==='file:') return; let off=false,busy=0,tm; const H=document.documentElement;
+  const say=t=>{ const e=document.getElementById('net'); if(!e) return; e.textContent=t; e.hidden=false; clearTimeout(tm); tm=setTimeout(()=>e.hidden=true,3500); };
+  const set=v=>{ if(v===off) return; off=v; H.classList.toggle('offline',v); say(v?'Offline mode':'Online mode'); };
+  async function test(){ if(!navigator.onLine) return set(true); if(busy) return; busy=1; const c=new AbortController(),k=setTimeout(()=>c.abort(),5000); let ok=false; try{ const q=await fetch('sw.js?net'+Date.now(),{cache:'no-store',signal:c.signal}); ok=q.ok&&(await q.text()).includes('kerbline-'); }catch(e){} clearTimeout(k); busy=0; set(!ok); }
+  addEventListener('offline',()=>set(true)); addEventListener('online',()=>{ for(const t of [0,700,2000]) setTimeout(()=>{ if(off) test(); },t); }); addEventListener('load',test); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) test(); }); setInterval(()=>{ if(off&&!document.hidden) test(); },5000); })();
 // A new version is looked for on every return to the game and every few minutes. It starts by itself, but only from the main menu, never in a race
-(()=>{ const mine='5851f0f081e2',KEY='kerbline-tried'; let next='',t=Date.now(); const swap=()=>{ if(!next||KB.G.mode!=='menu'||!document.querySelector('.home')||document.hidden) return; try{ if(sessionStorage[KEY]===next) return; sessionStorage[KEY]=next; }catch(e){ return; } location.reload(); };
+(()=>{ const mine='e9a6612d07cc',KEY='kerbline-tried'; let next='',t=Date.now(); const swap=()=>{ if(!next||KB.G.mode!=='menu'||!document.querySelector('.home')||document.hidden) return; try{ if(sessionStorage[KEY]===next) return; sessionStorage[KEY]=next; }catch(e){ return; } location.reload(); };
   async function look(gap){ if(document.hidden||!navigator.onLine||Date.now()-t<gap) return; t=Date.now(); try{ const m=/kerbline-([0-9a-f]{12})/.exec(await (await fetch('sw.js?'+t,{cache:'no-store'})).text()); if(m) next=m[1]===mine?'':m[1]; }catch(e){} swap(); }
   document.addEventListener('visibilitychange',()=>look(20000)); setInterval(()=>{ look(300000); swap(); },5000); window.KBUpdate=()=>look(0); })();</script>
 </head><body>
@@ -181,6 +189,7 @@ if('serviceWorker' in navigator) addEventListener('load',()=>navigator.serviceWo
 <button id="pitb" hidden></button><div id="pitp" role="group" aria-label="Pit stop" hidden></div>
 <div id="ui"></div>
 <div id="hint" hidden></div>
+<div id="net" role="status" hidden></div>
 <div id="load"><h1>Kerbline</h1><p id="ltxt">Loading the 3D engine</p></div>
 <script>
 /**
